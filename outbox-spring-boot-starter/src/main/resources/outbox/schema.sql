@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS outbox (
     type         text        NOT NULL,
     dedupe_key   text        NOT NULL,
     payload      jsonb       NOT NULL,
-    status       text        NOT NULL DEFAULT 'PENDING',
+    status       text        NOT NULL DEFAULT 'PENDING'
+                             CHECK (status IN ('PENDING', 'DEAD')),
     attempts     int         NOT NULL DEFAULT 0,
     max_attempts int         NOT NULL DEFAULT 5,
     next_at      timestamptz NOT NULL DEFAULT now(),

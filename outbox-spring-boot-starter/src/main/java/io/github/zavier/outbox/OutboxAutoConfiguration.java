@@ -39,7 +39,7 @@ public class OutboxAutoConfiguration {
     @ConditionalOnMissingBean
     public OutboxHandlerRegistry outboxHandlerRegistry(List<OutboxHandler> handlers) {
         return new OutboxHandlerRegistry(handlers);
-    }
+    }F
 
     @Bean
     @ConditionalOnMissingBean
