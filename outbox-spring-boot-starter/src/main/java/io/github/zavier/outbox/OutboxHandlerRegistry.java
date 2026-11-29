@@ -1,34 +1,31 @@
 package io.github.zavier.outbox;
 
-import java.util.Collection;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 
 /**
- * Maps {@code type} to the bean that can handle it. Duplicate types fail fast
- * at startup instead of silently picking one.
+ * Maps {@code type} to all beans that can handle it. Multiple handlers per type
+ * are allowed and run in the order Spring injected them ({@code @Order} /
+ * {@link org.springframework.core.Ordered}); the row is deleted only when all
+ * of them succeed.
  */
 public class OutboxHandlerRegistry {
 
-    private final Map<String, OutboxHandler> handlers = new HashMap<>();
+    private final Map<String, List<OutboxHandler>> handlers = new LinkedHashMap<>();
 
-    public OutboxHandlerRegistry(Collection<OutboxHandler> handlers) {
+    public OutboxHandlerRegistry(List<OutboxHandler> handlers) {
         for (OutboxHandler handler : handlers) {
-            OutboxHandler previous = this.handlers.put(handler.type(), handler);
-            if (previous != null) {
-                throw new IllegalStateException("Duplicate OutboxHandler for type '" + handler.type()
-                        + "': " + previous.getClass().getName() + " and " + handler.getClass().getName());
-            }
+            this.handlers.computeIfAbsent(handler.type(), key -> new ArrayList<>()).add(handler);
         }
     }
 
-    public Optional<OutboxHandler> find(String type) {
-        return Optional.ofNullable(handlers.get(type));
+    public List<OutboxHandler> find(String type) {
+        return handlers.getOrDefault(type, List.of());
     }
 
-    public Set<String> types() {
-        return Set.copyOf(handlers.keySet());
+    public List<String> types() {
+        return List.copyOf(handlers.keySet());
     }
 }

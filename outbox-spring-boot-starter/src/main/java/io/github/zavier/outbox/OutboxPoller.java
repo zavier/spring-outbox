@@ -108,8 +108,8 @@ public class OutboxPoller implements SmartLifecycle {
     }
 
     private void process(OutboxTask task) {
-        OutboxHandler handler = registry.find(task.type()).orElse(null);
-        if (handler == null) {
+        List<OutboxHandler> handlers = registry.find(task.type());
+        if (handlers.isEmpty()) {
             log.error("No OutboxHandler for type '{}' (task {}); delaying", task.type(), task.id());
             repository.backoff(task.id(), properties.getBackoffMax().toSeconds(),
                     "No handler registered for type " + task.type());
@@ -117,7 +117,9 @@ public class OutboxPoller implements SmartLifecycle {
         }
         try {
             JsonNode payload = objectMapper.readTree(task.payload());
-            handler.handle(payload);
+            for (OutboxHandler handler : handlers) {
+                handler.handle(payload);
+            }
             repository.delete(task.id());
         } catch (PermanentFailureException e) {
             log.warn("Task {} ({}) failed permanently: {}", task.id(), task.type(), e.getMessage());

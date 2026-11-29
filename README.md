@@ -94,6 +94,10 @@ public class OrderCompletedHandler implements OutboxHandler {
 
 抛 `PermanentFailureException` 直接进 `DEAD`（参数非法、对象已删除）；其他异常按指数退避重试。
 
+同一个 `type` 可以注册多个 handler：按 Spring 注入顺序（`@Order`）依次执行，全部成功才删除；任一失败整条任务重试，抛 `PermanentFailureException` 则整条进 `DEAD`。适合「一件事、几个必须一起完成的步骤」，比如先落审计再发通知。
+
+如果几个副作用彼此独立（发通知 + 加积分），更推荐拆成两个 `type`、两条任务：同一个事务里 `enqueue` 两次即可保证原子，而且它们各自重试、各自进 `DEAD`，一条失败不会拖累另一条。
+
 ### 5. 入队
 
 ```java
@@ -147,6 +151,7 @@ outbox.enqueue(
 |---|---|
 | 至少一次 | 崩溃、重启、主从切换都会让任务重跑，handler 必须幂等 |
 | 实体内有序 | 填了 `entity_type + entity_id` 才成立 |
+| 同一 type 多 handler | 进程内扇出，全部成功才删；跨服务扇出不支持 |
 | 全局有序 | 不支持；只能单消费者 |
 | exactly-once | 不提供；外部副作用靠下游幂等键 |
 | 扇出 / 重放 / 多消费组 | 不支持；一行只能被一个消费者删除 |

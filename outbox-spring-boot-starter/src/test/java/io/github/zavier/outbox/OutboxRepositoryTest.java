@@ -3,8 +3,11 @@ package io.github.zavier.outbox;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,5 +116,63 @@ class OutboxRepositoryTest {
                 "SELECT EXTRACT(EPOCH FROM next_at - now())::bigint FROM outbox WHERE id = ?",
                 Long.class, id);
         assertTrue(delay != null && delay >= 295 && delay <= 305, "expected ~300s, got " + delay);
+    }
+
+    @Test
+    void multipleHandlersForOneTypeRunInOrder() {
+        repository.insert("MULTI", "multi-1", "{}", null, null);
+
+        List<String> calls = new ArrayList<>();
+        OutboxPoller poller = poller(new OutboxHandlerRegistry(List.of(
+                handler("MULTI", payload -> calls.add("first")),
+                handler("MULTI", payload -> calls.add("second")))));
+
+        assertEquals(1, poller.pollOnce());
+        assertEquals(List.of("first", "second"), calls);
+        assertEquals(0, repository.countByStatus("PENDING"));
+    }
+
+    @Test
+    void aFailingHandlerKeepsTheWholeTaskForRetry() {
+        repository.insert("MULTI", "multi-2", "{}", null, null);
+
+        List<String> calls = new ArrayList<>();
+        OutboxPoller poller = poller(new OutboxHandlerRegistry(List.of(
+                handler("MULTI", payload -> calls.add("ok")),
+                handler("MULTI", payload -> {
+                    calls.add("boom");
+                    throw new IllegalStateException("boom");
+                }))));
+
+        assertEquals(1, poller.pollOnce());
+        assertEquals(List.of("ok", "boom"), calls);
+        assertEquals(1, repository.countByStatus("PENDING"));
+        assertEquals(1, jdbc.queryForObject("SELECT attempts FROM outbox", Integer.class));
+
+        // The row is in backoff, so the next poll claims nothing.
+        assertEquals(0, poller.pollOnce());
+    }
+
+    private static OutboxPoller poller(OutboxHandlerRegistry registry) {
+        return new OutboxPoller(repository, registry, new ObjectMapper(), new OutboxProperties());
+    }
+
+    private static OutboxHandler handler(String type, HandlerBody body) {
+        return new OutboxHandler() {
+            @Override
+            public String type() {
+                return type;
+            }
+
+            @Override
+            public void handle(JsonNode payload) throws Exception {
+                body.run(payload);
+            }
+        };
+    }
+
+    @FunctionalInterface
+    private interface HandlerBody {
+        void run(JsonNode payload) throws Exception;
     }
 }
