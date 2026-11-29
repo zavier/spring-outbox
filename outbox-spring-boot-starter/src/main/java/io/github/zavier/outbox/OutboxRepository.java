@@ -34,7 +34,7 @@ public class OutboxRepository {
                 attempts = attempts + 1
             FROM claimed c
             WHERE o.id = c.id
-            RETURNING o.id, o.type, o.payload::text AS payload, o.attempts
+            RETURNING o.id, o.type, o.payload::text AS payload, o.attempts, o.max_attempts
             """;
 
     private final JdbcTemplate jdbc;
@@ -88,7 +88,8 @@ public class OutboxRepository {
                         rs.getLong("id"),
                         rs.getString("type"),
                         rs.getString("payload"),
-                        rs.getInt("attempts")),
+                        rs.getInt("attempts"),
+                        rs.getInt("max_attempts")),
                 limit, leaseSeconds);
     }
 

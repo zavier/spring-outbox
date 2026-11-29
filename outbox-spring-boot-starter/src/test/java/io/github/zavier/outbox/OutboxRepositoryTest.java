@@ -50,6 +50,7 @@ class OutboxRepositoryTest {
         assertEquals(id, claimed.get(0).id());
         assertEquals("TEST", claimed.get(0).type());
         assertEquals(1, claimed.get(0).attempts());
+        assertEquals(5, claimed.get(0).maxAttempts());
 
         repository.delete(id);
         assertTrue(repository.claim(10, 60, false).isEmpty());

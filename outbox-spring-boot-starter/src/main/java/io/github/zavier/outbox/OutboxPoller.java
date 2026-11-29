@@ -125,7 +125,7 @@ public class OutboxPoller implements SmartLifecycle {
             log.warn("Task {} ({}) failed permanently: {}", task.id(), task.type(), e.getMessage());
             repository.markDead(task.id(), e.getMessage());
         } catch (Exception e) {
-            if (task.attempts() >= properties.getMaxAttempts()) {
+            if (task.attempts() >= task.maxAttempts()) {
                 log.warn("Task {} ({}) exhausted {} attempts; marking DEAD: {}",
                         task.id(), task.type(), task.attempts(), e.getMessage());
                 repository.markDead(task.id(), e.getMessage());
