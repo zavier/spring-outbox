@@ -1,0 +1,28 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: outbox-demo
+  datasource:
+    url: jdbc:postgresql://localhost:55432/outbox
+    username: outbox
+    password: outbox
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:demo-schema.sql
+
+outbox:
+  initialize-schema: true
+  batch-size: 10
+  poll-interval: 2s
+  lease: 2m
+  max-attempts: 5
+  backoff-base: 30s
+  backoff-max: 16m
+  require-entity: false
+
+logging:
+  level:
+    io.github.zavier.outbox: INFO
