@@ -139,7 +139,7 @@ outbox.enqueue(
 | `outbox.batch-size` | `10` | 每次领取上限 |
 | `outbox.poll-interval` | `2s` | 轮询间隔 |
 | `outbox.lease` | `2m` | 领取后的可见性租约 |
-| `outbox.max-attempts` | `5` | 最大尝试次数 |
+| `outbox.max-attempts` | `5` | 新任务的默认重试上限，写入行上的 `max_attempts` |
 | `outbox.backoff-base` | `30s` | 首次重试延迟，之后翻倍 |
 | `outbox.backoff-max` | `16m` | 重试延迟上限 |
 | `outbox.require-entity` | `false` | 只领取带实体类型的任务 |

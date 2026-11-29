@@ -39,13 +39,22 @@ public class OutboxRepository {
 
     private final JdbcTemplate jdbc;
     private final String table;
+    private final int defaultMaxAttempts;
 
     public OutboxRepository(JdbcTemplate jdbc, String table) {
+        this(jdbc, table, 5);
+    }
+
+    public OutboxRepository(JdbcTemplate jdbc, String table, int defaultMaxAttempts) {
         if (table == null || !table.matches("[A-Za-z_][A-Za-z0-9_]*")) {
             throw new IllegalArgumentException("Illegal outbox table name: " + table);
         }
+        if (defaultMaxAttempts < 1) {
+            throw new IllegalArgumentException("defaultMaxAttempts must be >= 1");
+        }
         this.jdbc = jdbc;
         this.table = table;
+        this.defaultMaxAttempts = defaultMaxAttempts;
     }
 
     /**
@@ -56,13 +65,13 @@ public class OutboxRepository {
      */
     public long insert(String type, String dedupeKey, String payloadJson, String entityType, String entityId) {
         String sql = """
-                INSERT INTO %s (type, dedupe_key, payload, entity_type, entity_id)
-                VALUES (?, ?, ?::jsonb, ?, ?)
+                INSERT INTO %s (type, dedupe_key, payload, entity_type, entity_id, max_attempts)
+                VALUES (?, ?, ?::jsonb, ?, ?, ?)
                 ON CONFLICT (dedupe_key) DO NOTHING
                 RETURNING id
                 """.formatted(table);
         Long id = jdbc.query(sql, rs -> rs.next() ? rs.getLong(1) : null,
-                type, dedupeKey, payloadJson, entityType, entityId);
+                type, dedupeKey, payloadJson, entityType, entityId, defaultMaxAttempts);
         return id == null ? -1L : id;
     }
 

@@ -153,6 +153,26 @@ class OutboxRepositoryTest {
         assertEquals(0, poller.pollOnce());
     }
 
+    @Test
+    void configuredMaxAttemptsIsWrittenToNewRows() {
+        OutboxRepository custom = new OutboxRepository(jdbc, "outbox", 2);
+        custom.insert("TEST", "max-2", "{}", null, null);
+
+        assertEquals(2, jdbc.queryForObject("SELECT max_attempts FROM outbox", Integer.class));
+    }
+
+    @Test
+    void claimStopsAtTheRowMaxAttempts() {
+        OutboxRepository custom = new OutboxRepository(jdbc, "outbox", 2);
+        custom.insert("TEST", "max-3", "{}", null, null);
+
+        assertEquals(1, custom.claim(10, 60, false).size());
+        jdbc.update("UPDATE outbox SET locked_until = NULL");
+        assertEquals(1, custom.claim(10, 60, false).size());
+        jdbc.update("UPDATE outbox SET locked_until = NULL");
+        assertEquals(0, custom.claim(10, 60, false).size());
+    }
+
     private static OutboxPoller poller(OutboxHandlerRegistry registry) {
         return new OutboxPoller(repository, registry, new ObjectMapper(), new OutboxProperties());
     }

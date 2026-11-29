@@ -26,7 +26,7 @@ public class OutboxAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public OutboxRepository outboxRepository(JdbcTemplate jdbcTemplate, OutboxProperties properties) {
-        return new OutboxRepository(jdbcTemplate, properties.getTable());
+        return new OutboxRepository(jdbcTemplate, properties.getTable(), properties.getMaxAttempts());
     }
 
     @Bean
